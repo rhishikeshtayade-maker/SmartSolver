@@ -24,6 +24,7 @@ ALLOWED_STUDENT_ROOT_FILES = (
     "app.py",
     "build_mode.py",
     "config.py",
+    "desktop_shortcut.py",
     "diagnostics.py",
     "dry_run.py",
     "evaluation.py",

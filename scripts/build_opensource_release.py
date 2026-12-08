@@ -169,29 +169,58 @@ setlocal EnableExtensions
 set "PKG_DIR=%~dp0"
 if "%PKG_DIR:~-1%"=="\" set "PKG_DIR=%PKG_DIR:~0,-1%"
 set "TARGET_BAT=%PKG_DIR%\Launch SmartSolver.bat"
-set "ICON_PATH=%PKG_DIR%\assets\smartsolver.ico"
 
 if not exist "%TARGET_BAT%" (
     echo [ERROR] Launcher not found: "%TARGET_BAT%"
     exit /b 1
 )
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $ws=New-Object -ComObject WScript.Shell; $desk=[Environment]::GetFolderPath('Desktop'); if (-not $desk) { $desk=(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders').Desktop }; $desk=[Environment]::ExpandEnvironmentVariables($desk); Get-ChildItem -Path $desk -Filter '*SmartSolver*.lnk' -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'CCBP SmartSolver.lnk' } | Remove-Item -Force -ErrorAction SilentlyContinue; $lnkPath=Join-Path $desk 'CCBP SmartSolver.lnk'; $s=$ws.CreateShortcut($lnkPath); $s.TargetPath=$env:TARGET_BAT; $s.WorkingDirectory=$env:PKG_DIR; $s.WindowStyle=7; $s.Description='CCBP SmartSolver Desktop Client'; if (Test-Path -LiteralPath $env:ICON_PATH) { $s.IconLocation=$env:ICON_PATH }; $s.Save(); Write-Output ('Desktop shortcut ready: ' + $lnkPath)"
+set "PY_CMD="
+if exist "%PKG_DIR%\.venv\Scripts\python.exe" (
+    set "PY_CMD=%PKG_DIR%\.venv\Scripts\python.exe"
+) else (
+    for /f "delims=" %%P in ('where python 2^>nul') do (
+        set "PY_CMD=%%P"
+        goto :run_repair
+    )
+)
 
-if errorlevel 1 (
-    echo [WARNING] Could not create/repair Desktop shortcut automatically.
-    echo Manual steps: Right-click "Launch SmartSolver.bat" -^> Send to -^> Desktop
+:run_repair
+if not defined PY_CMD (
+    echo [ERROR] Python 3.12+ was not found on PATH.
     exit /b 1
 )
+
+set "PYTHONPATH=%PKG_DIR%\src"
+"%PY_CMD%" -m smartsolver.desktop_shortcut repair --install-dir "%PKG_DIR%"
+if errorlevel 1 exit /b 1
 exit /b 0
 """
 
 REMOVE_OPENSOURCE_SHORTCUT_BAT = r"""@echo off
 setlocal EnableExtensions
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $desk=[Environment]::GetFolderPath('Desktop'); if (-not $desk) { $desk=(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders').Desktop }; $desk=[Environment]::ExpandEnvironmentVariables($desk); $removed=0; Get-ChildItem -Path $desk -Filter '*SmartSolver*.lnk' -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force; Write-Output ('Removed shortcut: ' + $_.FullName); $removed++ }; if ($removed -eq 0) { Write-Output 'No SmartSolver Desktop shortcut found.' }"
+set "PKG_DIR=%~dp0"
+if "%PKG_DIR:~-1%"=="\" set "PKG_DIR=%PKG_DIR:~0,-1%"
+
+set "PY_CMD="
+if exist "%PKG_DIR%\.venv\Scripts\python.exe" (
+    set "PY_CMD=%PKG_DIR%\.venv\Scripts\python.exe"
+) else (
+    for /f "delims=" %%P in ('where python 2^>nul') do (
+        set "PY_CMD=%%P"
+        goto :run_remove
+    )
+)
+
+:run_remove
+if not defined PY_CMD (
+    echo [ERROR] Python 3.12+ was not found on PATH.
+    exit /b 1
+)
+
+set "PYTHONPATH=%PKG_DIR%\src"
+"%PY_CMD%" -m smartsolver.desktop_shortcut remove
 exit /b 0
 """
 

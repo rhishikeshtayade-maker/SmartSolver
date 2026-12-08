@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from smartsolver.desktop_shortcut import repair_desktop_shortcut
 from smartsolver.shortcuts import ACTION_SPECS, DEFAULT_SHORTCUTS
 from smartsolver.state import AppState, ConnectionState
 from smartsolver.ui.shortcut_dialog import ShortcutCaptureDialog
@@ -41,6 +42,7 @@ class SettingsView(QWidget):
     shortcut_reset = Signal(str)  # action_id
     shortcuts_reset_all = Signal()
     global_shortcuts_toggled = Signal(bool)
+    desktop_shortcut_repaired = Signal(bool, str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -158,6 +160,18 @@ class SettingsView(QWidget):
             self._reset_buttons[spec.action_id] = btn_rst
 
         shortcuts_card.body_layout.addLayout(sc_grid)
+
+        desk_sc_row = QHBoxLayout()
+        desk_sc_row.setSpacing(10)
+        self._btn_repair_desktop_shortcut = QPushButton("Repair Desktop Shortcut")
+        self._btn_repair_desktop_shortcut.setFixedWidth(185)
+        self._btn_repair_desktop_shortcut.clicked.connect(self._on_repair_desktop_shortcut_clicked)
+        self._lbl_desktop_shortcut_status = QLabel("Creates or repairs 'CCBP SmartSolver.lnk' on your Windows Desktop.")
+        self._lbl_desktop_shortcut_status.setProperty("muted", "true")
+        self._lbl_desktop_shortcut_status.setWordWrap(True)
+        desk_sc_row.addWidget(self._btn_repair_desktop_shortcut)
+        desk_sc_row.addWidget(self._lbl_desktop_shortcut_status, 1)
+        shortcuts_card.body_layout.addLayout(desk_sc_row)
 
         # 3. Profile & Optional Cloud Sync
         profile_card = SectionCard("Profile & Optional Cloud Endpoint")
@@ -311,6 +325,11 @@ class SettingsView(QWidget):
         alt = self._alt_combos.get(action_id, "")
         if alt:
             self.shortcut_alternative_accepted.emit(action_id, alt)
+
+    def _on_repair_desktop_shortcut_clicked(self) -> None:
+        ok, msg = repair_desktop_shortcut()
+        self._lbl_desktop_shortcut_status.setText(msg)
+        self.desktop_shortcut_repaired.emit(ok, msg)
 
     def set_shortcuts(
         self,
