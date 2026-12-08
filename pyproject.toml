@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smartsolver"
+version = "0.2.0"
+description = "An open-source Windows desktop coding assistant with PySide6, ACE editor integration, and configurable AI workflows."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+dependencies = [
+    "PySide6>=6.10.0",
+    "httpx>=0.28.0",
+]
+
+[project.optional-dependencies]
+solver = [
+    "playwright>=1.60.0",
+    "keyboard>=0.13.5",
+]
+dev = [
+    "pytest>=9.0.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -1,0 +1,59 @@
+# Secrets & Environment Configurations (keep *.example templates only)
+.env
+.env.*
+!deploy/.env.example
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.token
+*.secret
+*.secrets
+
+# SQLite Databases & Backups
+data/
+backups/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Local Student / Runtime Config, Device IDs, Browser Profiles & Locks
+user_config.json
+.bot_origin_id
+.device_identity*
+.smartsolver.lock
+.smartsolver*.lock
+*.instance.lock
+chrome_profile/
+profiles/
+installations/
+student_build.json
+!deploy/student_build.example.json
+
+# Original Executables, Archives & Build Distributions
+CCBP_SmartSolver.exe
+*.exe
+*.zip
+dist/
+build/
+*.egg-info/
+src/*.egg-info/
+
+# Runtime Logs
+*.log
+live_stderr.log
+
+# Python & Test Caches / Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/

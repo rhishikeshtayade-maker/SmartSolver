@@ -1,0 +1,24 @@
+CCBP SmartSolver
+Copyright 2026 CCBP SmartSolver Contributors
+
+This product includes or depends on third-party open-source software components,
+each governed by its own upstream license terms:
+
+- PySide6 / shiboken6 (6.12.0)
+  License: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+  Note: Used via standard dynamic linking in Python environments under LGPL-3.0.
+
+- Playwright for Python (1.63.0)
+  License: Apache-2.0
+
+- httpx (0.28.1), httpcore (1.0.9), idna (3.20)
+  License: BSD-3-Clause
+
+- anyio (4.15.1), h11 (0.16.0), pyee (13.0.1), pytest (9.1.1)
+  License: MIT
+
+- certifi (2026.7.22)
+  License: MPL-2.0
+
+- greenlet (3.5.6)
+  License: MIT AND PSF-2.0
