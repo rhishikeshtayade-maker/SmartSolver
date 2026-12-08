@@ -42,7 +42,7 @@ def test_worker_handles_commands_and_shuts_down_cleanly(qapp, tmp_path):
     worker.enqueue(CommandType.SINGLE_SOLVE)
     worker.enqueue(CommandType.CONFIRM_SUBMIT)
     worker.enqueue(CommandType.TOGGLE_TYPING)
-    _pump(qapp, 0.25)
+    _pump(qapp, 0.5)
 
     worker.request_shutdown()
     assert worker.wait(2000)

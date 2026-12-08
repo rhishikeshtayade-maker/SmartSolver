@@ -29,6 +29,7 @@ from smartsolver.browser.mcq_dom import (
     wait_for_next_question,
 )
 from smartsolver.browser.portal import (
+    check_browser_environment,
     close_browser_session,
     detect_page_mode,
     detect_page_type,
@@ -1426,11 +1427,21 @@ class BotWorkerThread(QThread):
             self._emit_log("WARNING", "Browser", "Browser session is already running.")
             return
 
-        self._emit_state(browser_state=ConnectionState.CONNECTING)
+        self._emit_state(browser_state=ConnectionState.CONNECTING, last_error_reason="")
         try:
             if self._playwright_factory is not None:
                 self._playwright_cm = self._playwright_factory()
             else:
+                env_ok, env_err = check_browser_environment()
+                if not env_ok:
+                    self._emit_state(
+                        browser_state=ConnectionState.ERROR,
+                        logged_in=False,
+                        last_error_reason=env_err,
+                    )
+                    self._emit_log("ERROR", "Browser", env_err)
+                    self.notification_emitted.emit("ERROR", "Browser Setup Required", env_err)
+                    return
                 from playwright.sync_api import sync_playwright
                 self._playwright_cm = sync_playwright()
 
@@ -1439,12 +1450,18 @@ class BotWorkerThread(QThread):
             profile_dir = str(prof_path)
             ctx, channel, err = launch_browser_session(self._playwright_obj, profile_dir)
             if ctx is None:
-                self._emit_state(browser_state=ConnectionState.ERROR, logged_in=False)
+                self._emit_state(
+                    browser_state=ConnectionState.ERROR,
+                    logged_in=False,
+                    last_error_reason=err,
+                )
                 self._emit_log("ERROR", "Browser", f"Failed to launch browser: {err}")
                 self.notification_emitted.emit("ERROR", "Browser Launch Failed", err)
                 self._close_playwright()
                 return
 
+            if err:
+                self._emit_log("WARNING", "Browser", err)
             self._browser_context = ctx
             tag_dry_run_target(ctx, self._dry_run)
             self._active_browser_profile_dir = profile_dir
@@ -1463,8 +1480,14 @@ class BotWorkerThread(QThread):
             )
             self._emit_log("SUCCESS", "Browser", f"Browser ready ({channel}) at {status.active_url} [{status.page_type.value}]")
         except Exception as exc:
-            self._emit_state(browser_state=ConnectionState.ERROR, logged_in=False)
-            self._emit_log("ERROR", "Browser", f"Browser launch exception: {exc}")
+            err_msg = f"Browser launch exception: {exc}"
+            self._emit_state(
+                browser_state=ConnectionState.ERROR,
+                logged_in=False,
+                last_error_reason=err_msg,
+            )
+            self._emit_log("ERROR", "Browser", err_msg)
+            self.notification_emitted.emit("ERROR", "Browser Launch Failed", err_msg)
             self._close_playwright()
 
     def _refresh_portal_status(self):

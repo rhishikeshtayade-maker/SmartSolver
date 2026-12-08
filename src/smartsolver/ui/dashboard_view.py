@@ -623,5 +623,7 @@ class DashboardView(QWidget):
             login_str = "Login Required"
         self._lbl_browser_state.setText(f"Session: {state.browser_state.value} ({login_str})")
         self._lbl_browser_url.setText(f"Target URL: {state.active_url}")
-        self._btn_launch_browser.setEnabled(state.browser_state == ConnectionState.DISCONNECTED and not busy)
+        self._btn_launch_browser.setEnabled(
+            state.browser_state in (ConnectionState.DISCONNECTED, ConnectionState.ERROR) and not busy
+        )
         self._btn_close_browser.setEnabled(state.browser_state == ConnectionState.CONNECTED and not busy)

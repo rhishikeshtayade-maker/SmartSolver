@@ -29,9 +29,16 @@
 - **Remove Desktop shortcut only:** Run **`Remove SmartSolver Desktop Shortcut.bat`**.
 - **Uninstall SmartSolver:** Run **`Uninstall SmartSolver.bat`** to remove the Desktop shortcut, `.venv`, and `%LOCALAPPDATA%\SmartSolver\logs`.
 
-## Troubleshooting Logs
+## Troubleshooting Logs & Browser Setup
 
-If the application fails to open or exits unexpectedly, inspect the rotating crash log at:
+- **Missing Playwright or Chromium error on Launch Browser:**
+  Run **`Install SmartSolver.bat`** again, or inside the extracted folder run:
+  ```powershell
+  .\.venv\Scripts\python.exe -m playwright install chromium
+  ```
+  SmartSolver dynamically checks for Playwright Chromium, Google Chrome, or Microsoft Edge and uses an isolated application browser profile (`chrome_profile/`) so your personal Chrome profile is never modified.
+
+- If the application fails to open or exits unexpectedly, inspect the rotating crash log at:
 
 ```text
 %LOCALAPPDATA%\SmartSolver\logs\student-client.log

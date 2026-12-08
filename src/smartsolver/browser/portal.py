@@ -8,13 +8,19 @@ All synchronous Playwright calls must run on the dedicated `BotWorkerThread`.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import importlib.util
+import os
+from pathlib import Path
 import re
+import shutil
 from typing import Any
+from urllib.parse import urlparse
 
 from smartsolver.state import PageType
 
 
 DEFAULT_PORTAL_URL = "https://learning.ccbp.in/"
+CCBP_PORTAL_HOSTS = ("learning.ccbp.in", "accounts.ccbp.in", "portal.ccbp.in")
 
 _SCRAPE_IDENTITY_JS = """() => {
     // Strictly inspect trusted header/profile/nav DOM chrome; never scan question bodies to prevent ID spoofing.
@@ -150,7 +156,7 @@ _DETECT_PAGE_TYPE_JS = """() => {
     }
 
     const hasProfile = !!document.querySelector('[class*="ProfileContainer"], [class*="profileContainer"], [aria-label="Open Question"], [aria-label="Add Bookmark"]');
-    if (hasProfile || url.includes("learning.ccbp.in/course")) {
+    if (hasProfile || url.includes("learning.ccbp.in/course") || url.includes("learning.ccbp.in")) {
         return "PORTAL_DASHBOARD";
     }
     return "UNKNOWN";
@@ -220,6 +226,80 @@ def extract_portal_nxtwave_id(portal_identity: str) -> tuple[str, bool]:
     return "", False
 
 
+def is_ccbp_portal_url(url: str) -> bool:
+    """Return True when `url` is an HTTP(S) URL belonging to a CCBP learning/portal host."""
+    raw = (url or "").strip()
+    if not raw:
+        return False
+    try:
+        parsed = urlparse(raw)
+    except Exception:
+        return False
+    if parsed.scheme not in ("http", "https"):
+        return False
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if not host:
+        return False
+    if host in CCBP_PORTAL_HOSTS or host.endswith(".ccbp.in") or host.endswith(".ccbp.tech"):
+        return True
+    return False
+
+
+def _find_system_chromium_browser() -> str | None:
+    """Check standard dynamic Windows/PATH locations for Chrome or Edge without hardcoded user paths."""
+    for exe in ("chrome", "msedge", "chromium"):
+        found = shutil.which(exe)
+        if found:
+            return found
+    env_roots = [
+        os.environ.get("PROGRAMFILES", ""),
+        os.environ.get("PROGRAMFILES(X86)", ""),
+        os.environ.get("LOCALAPPDATA", ""),
+    ]
+    rel_candidates = (
+        Path("Google/Chrome/Application/chrome.exe"),
+        Path("Microsoft/Edge/Application/msedge.exe"),
+    )
+    for root in env_roots:
+        if not root:
+            continue
+        root_path = Path(root)
+        for rel in rel_candidates:
+            candidate = root_path / rel
+            if candidate.is_file():
+                return str(candidate)
+    return None
+
+
+def check_browser_environment() -> tuple[bool, str]:
+    """Verify Playwright package and at least one Chromium/Chrome/Edge browser are available."""
+    if importlib.util.find_spec("playwright") is None:
+        return (
+            False,
+            "Playwright is not installed. Run 'Install SmartSolver.bat' or execute: "
+            "python -m pip install playwright && python -m playwright install chromium",
+        )
+    if _find_system_chromium_browser() is not None:
+        return True, ""
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as p:
+            exe = p.chromium.executable_path
+            if exe and Path(exe).is_file():
+                return True, ""
+    except Exception as exc:
+        return (
+            False,
+            f"Playwright browser check failed ({exc}). Run: python -m playwright install chromium",
+        )
+    return (
+        False,
+        "Chromium browser binary is missing. Run 'Install SmartSolver.bat' or execute: "
+        "python -m playwright install chromium",
+    )
+
+
 def launch_browser_session(
     playwright_obj: Any,
     profile_dir: str,
@@ -228,12 +308,12 @@ def launch_browser_session(
 ) -> tuple[Any | None, str, str]:
     """Launch a visible persistent Chromium session without automation-evasion flags.
 
-    Newly structured from `bot.pyc` `main` (`L1571-1586`) with stealth flags removed
-    to avoid bypassing platform restrictions.
-    Returns `(context, channel_used, error_message)`.
+    Returns `(context, channel_used, error_or_warning_message)`.
     """
-    last_err = ""
+    errors: list[str] = []
     for ch in channels:
+        ch_label = ch or "chromium"
+        context: Any | None = None
         try:
             kwargs: dict[str, Any] = {
                 "user_data_dir": profile_dir,
@@ -244,13 +324,27 @@ def launch_browser_session(
             if ch:
                 kwargs["channel"] = ch
             context = playwright_obj.chromium.launch_persistent_context(**kwargs)
+        except Exception as exc:
+            errors.append(f"{ch_label}: {exc}")
+            continue
+
+        nav_warning = ""
+        try:
             page = context.pages[0] if context.pages else context.new_page()
             page.goto(portal_url, wait_until="domcontentloaded")
-            return context, (ch or "chromium"), ""
-        except Exception as exc:
-            last_err = str(exc)
-            continue
-    return None, "", last_err or "Failed to launch Chromium browser."
+        except Exception as nav_exc:
+            # Keep the open browser context so the user can still see/refresh/login
+            # instead of leaking an orphaned browser process that locks `profile_dir`.
+            nav_warning = f"Browser opened ({ch_label}), but portal navigation warning: {nav_exc}"
+        return context, ch_label, nav_warning
+
+    joined = " | ".join(errors) if errors else "Failed to launch Chromium browser."
+    if "executable doesn't exist" in joined.lower() or "chromium" in joined.lower():
+        joined = (
+            f"{joined} — Install Playwright Chromium via 'Install SmartSolver.bat' "
+            "or run: python -m playwright install chromium"
+        )
+    return None, "", joined
 
 
 def close_browser_session(context: Any | None) -> None:
